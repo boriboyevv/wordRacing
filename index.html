@@ -276,6 +276,533 @@
     0% { opacity: 1; transform: translateY(0) rotate(0deg); }
     100% { opacity: 0; transform: translateY(300px) rotate(720deg); }
   }
+
+  /* ── VIRTUAL KEYBOARD (only on large screens) ── */
+  .vkb-wrap {
+    display: none; /* hidden by default, shown on large screens */
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-top: 10px;
+    padding: 8px 6px;
+    background: #0d0d22;
+    border-radius: 12px;
+    border: 1px solid #2a2a4a;
+  }
+  .vkb-row {
+    display: flex; gap: 5px; justify-content: center;
+  }
+  .vkb-key {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    width: 36px; height: 36px;
+    background: #1e1e40;
+    border: 1px solid #3a3a6a;
+    border-radius: 6px;
+    color: #ccc;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+    transition: background .1s, transform .1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .vkb-key:active, .vkb-key.pressed {
+    transform: scale(0.9);
+    background: #2a2a6a;
+  }
+  .panel.team1 .vkb-key:active, .panel.team1 .vkb-key.pressed {
+    background: #0a2a6a; border-color: var(--blue);
+  }
+  .panel.team2 .vkb-key:active, .panel.team2 .vkb-key.pressed {
+    background: #5a0a0a; border-color: var(--red);
+  }
+  .vkb-key.wide { width: 54px; font-size: 0.6rem; }
+  .vkb-key.backspace { width: 46px; }
+
+  /* ── LARGE SCREEN: show virtual keyboards ── */
+  @media (min-width: 1024px) {
+    .vkb-wrap { display: flex; }
+    /* Make panels bigger to fit keyboard */
+    .panels { gap: 20px; }
+    .panel { padding: 16px 14px; }
+  }
+
+  /* ── LAPTOP (768px–1023px): focus switcher ── */
+  @media (min-width: 768px) and (max-width: 1023px) {
+    .focus-hint {
+      display: flex !important;
+    }
+  }
+  .focus-hint {
+    display: none;
+    align-items: center; justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    background: #12122a;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 0.75rem; color: #888;
+  }
+  .focus-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem; letter-spacing: 1px;
+    padding: 5px 14px;
+    border: none; border-radius: 6px; cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .focus-btn.team1 {
+    background: #1e3a7a; color: var(--blue); border: 1px solid var(--blue);
+  }
+  .focus-btn.team2 {
+    background: #5a1a1a; color: var(--red); border: 1px solid var(--red);
+  }
+  .focus-btn.active {
+    box-shadow: 0 0 12px currentColor;
+    color: #fff;
+  }
+  .focus-btn.team1.active { background: var(--blue); }
+  .focus-btn.team2.active { background: var(--red); }
+  .panel.inactive-panel { opacity: 0.5; transition: opacity .3s; }
+  .panel.inactive-panel .word-input { pointer-events: none; }
+
+  /* ── MOBILE (<768px): compact layout ── */
+  @media (max-width: 767px) {
+    .panels {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .panel {
+      padding: 10px 10px;
+    }
+    .mobile-tabs {
+      display: flex !important;
+    }
+    /* Hide inactive panel on mobile */
+    .panel.mobile-hidden {
+      display: none;
+    }
+  }
+  .mobile-tabs {
+    display: none;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #2a2a4a;
+  }
+  .mobile-tab {
+    flex: 1;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem; letter-spacing: 1px;
+    padding: 10px 6px;
+    border: none; cursor: pointer;
+    transition: background .2s;
+    color: #888; background: #12122a;
+  }
+  .mobile-tab.tab1.active { background: #0a2055; color: var(--blue); box-shadow: inset 0 -3px 0 var(--blue); }
+  .mobile-tab.tab2.active { background: #3a0a0a; color: var(--red); box-shadow: inset 0 -3px 0 var(--red); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1>🏁 WORD RACING</h1>
+  <p class="subtitle">Yashirin so'zlarni toping!</p>
+</div>
+
+<!-- START SCREEN -->
+<div id="startScreen">
+  <p>Har bir guruh o'z panelidagi <strong>chalkashtirilgan</strong> inglizcha so'zni toping. To'g'ri yozsangiz mashina tezlashadi, xato qilsangiz sekinlashadi. <br><br>Birinchi finishga yetgan guruh 🏆 <strong>G'OLIB!</strong></p>
+  <button class="start-btn" onclick="startGameWithDevice()">🚀 O'YINNI BOSHLASH</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="gameScreen">
+  <!-- Track -->
+  <div class="track-wrapper">
+    <!-- Lane 1 -->
+    <div class="lane">
+      <div class="lane-label">1-GURUH</div>
+      <div class="track-bar" id="track1">
+        <div class="finish-line"></div>
+        <div class="car" id="car1" style="left:4px">
+          <img src="car-1.png" width="70">
+        </div>
+      </div>
+      <div class="speed-bar-wrap">
+        <div class="speed-label">TEZLIK</div>
+        <div class="speed-bar"><div class="speed-fill" id="speed1" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Lane 2 -->
+    <div class="lane">
+      <div class="lane-label">2-GURUH</div>
+      <div class="track-bar" id="track2">
+        <div class="finish-line"></div>
+        <div class="car" id="car2" style="left:4px">
+          <img src="car-2.png" width="70">
+        </div>
+      </div>
+      <div class="speed-bar-wrap">
+        <div class="speed-label">TEZLIK</div>
+        <div class="speed-bar"><div class="speed-fill" id="speed2" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile tabs (shown only on phones) -->
+  <div class="mobile-tabs" id="mobileTabs">
+    <button class="mobile-tab tab1 active" onclick="switchMobileTab(0)">🔵 1-GURUH</button>
+    <button class="mobile-tab tab2" onclick="switchMobileTab(1)">🔴 2-GURUH</button>
+  </div>
+
+  <!-- Laptop focus switcher (shown on 768–1023px) -->
+  <div class="focus-hint" id="focusHint">
+    <span>Klaviatura:</span>
+    <button class="focus-btn team1 active" id="focusBtn1" onclick="switchFocus(0)">🔵 1-GURUH</button>
+    <button class="focus-btn team2" id="focusBtn2" onclick="switchFocus(1)">🔴 2-GURUH</button>
+    <span style="color:#555; font-size:0.65rem">— Tab bilan ham almashtirish mumkin</span>
+  </div>
+
+  <!-- Word Panels -->
+  <div class="panels">
+    <!-- Team 1 -->
+    <div class="panel team1">
+      <div class="panel-title">🔵 1-GURUH</div>
+      <div class="word-display">
+        <div class="scrambled" id="scrambled1">------</div>
+        <div class="hint" id="hint1">Tayyor bo'ling...</div>
+      </div>
+      <input class="word-input" id="input1" type="text" placeholder="Javob yozing..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="stats">
+        <div class="stat">Ball: <span id="score1">0</span></div>
+        <div class="stat">So'z: <span id="wordCount1">0</span></div>
+      </div>
+      <div class="queue" id="queue1"></div>
+
+      <!-- Virtual keyboard for team 1 (large screens only) -->
+      <div class="vkb-wrap" id="vkb1">
+        <div class="vkb-row">
+          <button class="vkb-key" onclick="vkbPress(0,'q')">Q</button>
+          <button class="vkb-key" onclick="vkbPress(0,'w')">W</button>
+          <button class="vkb-key" onclick="vkbPress(0,'e')">E</button>
+          <button class="vkb-key" onclick="vkbPress(0,'r')">R</button>
+          <button class="vkb-key" onclick="vkbPress(0,'t')">T</button>
+          <button class="vkb-key" onclick="vkbPress(0,'y')">Y</button>
+          <button class="vkb-key" onclick="vkbPress(0,'u')">U</button>
+          <button class="vkb-key" onclick="vkbPress(0,'i')">I</button>
+          <button class="vkb-key" onclick="vkbPress(0,'o')">O</button>
+          <button class="vkb-key" onclick="vkbPress(0,'p')">P</button>
+        </div>
+        <div class="vkb-row">
+          <button class="vkb-key" onclick="vkbPress(0,'a')">A</button>
+          <button class="vkb-key" onclick="vkbPress(0,'s')">S</button>
+          <button class="vkb-key" onclick="vkbPress(0,'d')">D</button>
+          <button class="vkb-key" onclick="vkbPress(0,'f')">F</button>
+          <button class="vkb-key" onclick="vkbPress(0,'g')">G</button>
+          <button class="vkb-key" onclick="vkbPress(0,'h')">H</button>
+          <button class="vkb-key" onclick="vkbPress(0,'j')">J</button>
+          <button class="vkb-key" onclick="vkbPress(0,'k')">K</button>
+          <button class="vkb-key" onclick="vkbPress(0,'l')">L</button>
+        </div>
+        <div class="vkb-row">
+          <button class="vkb-key" onclick="vkbPress(0,'z')">Z</button>
+          <button class="vkb-key" onclick="vkbPress(0,'x')">X</button>
+          <button class="vkb-key" onclick="vkbPress(0,'c')">C</button>
+          <button class="vkb-key" onclick="vkbPress(0,'v')">V</button>
+          <button class="vkb-key" onclick="vkbPress(0,'b')">B</button>
+          <button class="vkb-key" onclick="vkbPress(0,'n')">N</button>
+          <button class="vkb-key" onclick="vkbPress(0,'m')">M</button>
+          <button class="vkb-key backspace" onclick="vkbBackspace(0)">⌫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Team 2 -->
+    <div class="panel team2">
+      <div class="panel-title">🔴 2-GURUH</div>
+      <div class="word-display">
+        <div class="scrambled" id="scrambled2">------</div>
+        <div class="hint" id="hint2">Tayyor bo'ling...</div>
+      </div>
+      <input class="word-input" id="input2" type="text" placeholder="Javob yozing..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="stats">
+        <div class="stat">Ball: <span id="score2">0</span></div>
+        <div class="stat">So'z: <span id="wordCount2">0</span></div>
+      </div>
+      <div class="queue" id="queue2"></div>
+
+      <!-- Virtual keyboard for team 2 (large screens only) -->
+      <div class="vkb-wrap" id="vkb2">
+        <div class="vkb-row">
+          <button class="vkb-key" onclick="vkbPress(1,'q')">Q</button>
+          <button class="vkb-key" onclick="vkbPress(1,'w')">W</button>
+          <button class="vkb-key" onclick="vkbPress(1,'e')">E</button>
+          <button class="vkb-key" onclick="vkbPress(1,'r')">R</button>
+          <button class="vkb-key" onclick="vkbPress(1,'t')">T</button>
+          <button class="vkb-key" onclick="vkbPress(1,'y')">Y</button>
+          <button class="vkb-key" onclick="vkbPress(1,'u')">U</button>
+          <button class="vkb-key" onclick="vkbPress(1,'i')">I</button>
+          <button class="vkb-key" onclick="vkbPress(1,'o')">O</button>
+          <button class="vkb-key" onclick="vkbPress(1,'p')">P</button>
+        </div>
+        <div class="vkb-row">
+          <button class="vkb-key" onclick="vkbPress(1,'a')">A</button>
+          <button class="vkb-key" onclick="vkbPress(1,'s')">S</button>
+          <button class="vkb-key" onclick="vkbPress(1,'d')">D</button>
+          <button class="vkb-key" onclick="vkbPress(1,'f')">F</button>
+          <button class="vkb-key" onclick="vkbPress(1,'g')">G</button>
+          <button class="vkb-key" onclick="vkbPress(1,'h')">H</button>
+          <button class="vkb-key" onclick="vkbPress(1,'j')">J</button>
+          <button class="vkb-key" onclick="vkbPress(1,'k')">K</button>
+          <button class="vkb-key" onclick="vkbPress(1,'l')">L</button>
+        </div>
+        <div class="vkb-row">
+          <button class="vkb-key" onclick="vkbPress(1,'z')">Z</button>
+          <button class="vkb-key" onclick="vkbPress(1,'x')">X</button>
+          <button class="vk    font-size: clamp(1.4rem, 4vw, 2.4rem);
+    letter-spacing: 3px;
+    background: linear-gradient(90deg, var(--blue), #fff, var(--red));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+  }
+  .subtitle { color: #aaa; font-size: 0.85rem; margin-top: 2px; }
+
+  /* ── START SCREEN ── */
+  #startScreen {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 80vh; gap: 20px; padding: 20px;
+  }
+  #startScreen p {
+    color: #ccc; font-size: 1.05rem; text-align: center; max-width: 500px; line-height: 1.6;
+  }
+  .start-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.2rem; letter-spacing: 2px;
+    padding: 16px 48px;
+    border: none; border-radius: 50px; cursor: pointer;
+    background: linear-gradient(135deg, var(--blue), #7b2fff);
+    color: #fff; box-shadow: 0 0 30px #1e6fff88;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .start-btn:hover { transform: scale(1.06); box-shadow: 0 0 50px #1e6fffcc; }
+
+  /* ── GAME ── */
+  #gameScreen { display: none; padding: 10px 14px 20px; }
+
+  /* Track */
+  .track-wrapper {
+    background: var(--road);
+    border-radius: 16px;
+    padding: 12px 10px;
+    margin-bottom: 16px;
+    border: 2px solid #333;
+    position: relative;
+    overflow: hidden;
+  }
+  .track-wrapper::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(90deg, transparent, transparent 30px, #ffffff0a 30px, #ffffff0a 32px);
+    pointer-events: none;
+  }
+  .lane {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 0;
+    position: relative;
+  }
+  .lane + .lane { border-top: 2px dashed #ffffff22; margin-top: 6px; padding-top: 12px; }
+
+  .lane-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem; letter-spacing: 1px;
+    writing-mode: vertical-rl;
+    color: #aaa; min-width: 20px;
+  }
+
+  .track-bar {
+    flex: 1; height: 70px;
+    background: linear-gradient(90deg, #111 0%, #222 100%);
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #444;
+  }
+  /* road lines */
+  .track-bar::after {
+    content: '';
+    position: absolute; top: 50%; left: 0; right: 0; height: 3px;
+    margin-top: -1.5px;
+    background: repeating-linear-gradient(90deg, #ffffff33 0, #ffffff33 20px, transparent 20px, transparent 40px);
+  }
+
+  /* finish line */
+  .finish-line {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 22px;
+    background: repeating-conic-gradient(#fff 0% 25%, #000 25% 50%) 0 0 / 11px 11px;
+    border-radius: 0 8px 8px 0;
+    z-index: 2;
+  }
+
+  .car {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 90px; height: 48px;
+    transition: left 0.4s cubic-bezier(.25,.8,.25,1);
+    z-index: 3;
+  }
+  .car svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px #0008); }
+
+  /* wheel spin animation */
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  .wheel { transform-origin: center; }
+
+  /* Speed indicator */
+  .speed-bar-wrap {
+    width: 60px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .speed-label { font-size: 0.6rem; color: #aaa; font-family: 'Orbitron', monospace; }
+  .speed-bar {
+    width: 100%; height: 8px; background: #333; border-radius: 4px; overflow: hidden;
+  }
+  .speed-fill {
+    height: 100%; border-radius: 4px; transition: width .4s, background .4s;
+    background: #1e6fff;
+  }
+  #speed1 { background: var(--blue); }
+  #speed2 { background: var(--red); }
+
+  /* ── WORD PANELS ── */
+  .panels {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .panel {
+    background: #12122a;
+    border-radius: 14px;
+    padding: 14px 12px;
+    border: 2px solid transparent;
+    position: relative; overflow: hidden;
+    transition: border-color .3s;
+  }
+  .panel.team1 { border-color: #1e6fff55; }
+  .panel.team2 { border-color: #e8202055; }
+  .panel::before {
+    content: '';
+    position: absolute; top: -40px; right: -40px;
+    width: 120px; height: 120px; border-radius: 50%;
+    opacity: .06; pointer-events: none;
+  }
+  .panel.team1::before { background: var(--blue); }
+  .panel.team2::before { background: var(--red); }
+
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; letter-spacing: 2px; margin-bottom: 10px;
+  }
+  .panel.team1 .panel-title { color: var(--blue); }
+  .panel.team2 .panel-title { color: var(--red); }
+
+  /* Scrambled word display */
+  .word-display {
+    background: #0a0a1e;
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    margin-bottom: 10px;
+    min-height: 52px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .scrambled {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1rem, 3vw, 1.5rem);
+    letter-spacing: 4px;
+    color: var(--gold);
+    animation: glow 2s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%,100% { text-shadow: 0 0 8px #ffd70088; }
+    50% { text-shadow: 0 0 20px #ffd700cc; }
+  }
+  .hint { font-size: 0.65rem; color: #666; margin-top: 3px; }
+
+  /* Input */
+  .word-input {
+    width: 100%;
+    background: #1a1a3e;
+    border: 2px solid #333;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    letter-spacing: 2px;
+    padding: 8px 10px;
+    outline: none;
+    text-transform: lowercase;
+    transition: border-color .2s;
+  }
+  .word-input:focus { border-color: #555; }
+  .panel.team1 .word-input:focus { border-color: var(--blue); }
+  .panel.team2 .word-input:focus { border-color: var(--red); }
+  .word-input.correct { border-color: #00e676; animation: pulse-green .3s; }
+  .word-input.wrong { border-color: #ff5252; animation: shake .3s; }
+  @keyframes pulse-green { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 15px #00e676} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+  /* Score / streak */
+  .stats { display: flex; justify-content: space-between; margin-top: 8px; }
+  .stat { font-size: 0.7rem; color: #888; }
+  .stat span { font-family: 'Orbitron', monospace; font-size: 0.85rem; }
+  .panel.team1 .stat span { color: var(--blue); }
+  .panel.team2 .stat span { color: var(--red); }
+
+  /* Word queue */
+  .queue {
+    display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px;
+  }
+  .q-word {
+    font-size: 0.6rem; padding: 2px 6px; border-radius: 4px;
+    background: #1e1e3e; color: #555; font-family: 'Orbitron', monospace;
+  }
+  .q-word.done { background: #00401a; color: #00e676; }
+
+  /* ── WIN SCREEN ── */
+  #winScreen {
+    display: none; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 80vh; gap: 20px; padding: 30px;
+    text-align: center;
+  }
+  .trophy { font-size: 5rem; animation: bounce 1s ease infinite; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-15px)} }
+  .win-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.5rem, 5vw, 3rem);
+    letter-spacing: 3px;
+  }
+  .win-title.blue { color: var(--blue); text-shadow: 0 0 30px var(--blue); }
+  .win-title.red { color: var(--red); text-shadow: 0 0 30px var(--red); }
+  .win-score { color: #aaa; font-size: 1rem; }
+  .replay-btn {
+    font-family: 'Orbitron', monospace;
+    padding: 14px 40px; border: none; border-radius: 50px;
+    cursor: pointer; font-size: 1rem; letter-spacing: 2px;
+    background: linear-gradient(135deg, #1e6fff, #7b2fff);
+    color: #fff; transition: transform .2s;
+  }
+  .replay-btn:hover { transform: scale(1.05); }
+
+  /* Particles */
+  .particle {
+    position: fixed; pointer-events: none; border-radius: 50%;
+    animation: fall 2s ease forwards;
+  }
+  @keyframes fall {
+    0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(300px) rotate(720deg); }
+  }
 </style>
 </head>
 <body>
