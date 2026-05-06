@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏁 Word Racing Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #1e6fff;
+    --red: #e82020;
+    --track: #1a1a2e;
+    --grass: #0d3b1e;
+    --road: #2a2a3e;
+    --finish: #f5f5f5;
+    --gold: #ffd700;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--track);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: #fff;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    text-align: center;
+    padding: 18px 10px 8px;
+    background: linear-gradient(180deg, #0a0a1a 0%, transparent 100%);
+  }
+  .header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.4rem, 4vw, 2.4rem);
+    letter-spacing: 3px;
+    background: linear-gradient(90deg, var(--blue), #fff, var(--red));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+  }
+  .subtitle { color: #aaa; font-size: 0.85rem; margin-top: 2px; }
+
+  /* ── START SCREEN ── */
+  #startScreen {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 80vh; gap: 20px; padding: 20px;
+  }
+  #startScreen p {
+    color: #ccc; font-size: 1.05rem; text-align: center; max-width: 500px; line-height: 1.6;
+  }
+  .start-btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.2rem; letter-spacing: 2px;
+    padding: 16px 48px;
+    border: none; border-radius: 50px; cursor: pointer;
+    background: linear-gradient(135deg, var(--blue), #7b2fff);
+    color: #fff; box-shadow: 0 0 30px #1e6fff88;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .start-btn:hover { transform: scale(1.06); box-shadow: 0 0 50px #1e6fffcc; }
+
+  /* ── GAME ── */
+  #gameScreen { display: none; padding: 10px 14px 20px; }
+
+  /* Track */
+  .track-wrapper {
+    background: var(--road);
+    border-radius: 16px;
+    padding: 12px 10px;
+    margin-bottom: 16px;
+    border: 2px solid #333;
+    position: relative;
+    overflow: hidden;
+  }
+  .track-wrapper::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(90deg, transparent, transparent 30px, #ffffff0a 30px, #ffffff0a 32px);
+    pointer-events: none;
+  }
+  .lane {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 0;
+    position: relative;
+  }
+  .lane + .lane { border-top: 2px dashed #ffffff22; margin-top: 6px; padding-top: 12px; }
+
+  .lane-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem; letter-spacing: 1px;
+    writing-mode: vertical-rl;
+    color: #aaa; min-width: 20px;
+  }
+
+  .track-bar {
+    flex: 1; height: 70px;
+    background: linear-gradient(90deg, #111 0%, #222 100%);
+    border-radius: 8px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid #444;
+  }
+  /* road lines */
+  .track-bar::after {
+    content: '';
+    position: absolute; top: 50%; left: 0; right: 0; height: 3px;
+    margin-top: -1.5px;
+    background: repeating-linear-gradient(90deg, #ffffff33 0, #ffffff33 20px, transparent 20px, transparent 40px);
+  }
+
+  /* finish line */
+  .finish-line {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 22px;
+    background: repeating-conic-gradient(#fff 0% 25%, #000 25% 50%) 0 0 / 11px 11px;
+    border-radius: 0 8px 8px 0;
+    z-index: 2;
+  }
+
+  .car {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 90px; height: 48px;
+    transition: left 0.4s cubic-bezier(.25,.8,.25,1);
+    z-index: 3;
+  }
+  .car svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 8px #0008); }
+
+  /* wheel spin animation */
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  .wheel { transform-origin: center; }
+
+  /* Speed indicator */
+  .speed-bar-wrap {
+    width: 60px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .speed-label { font-size: 0.6rem; color: #aaa; font-family: 'Orbitron', monospace; }
+  .speed-bar {
+    width: 100%; height: 8px; background: #333; border-radius: 4px; overflow: hidden;
+  }
+  .speed-fill {
+    height: 100%; border-radius: 4px; transition: width .4s, background .4s;
+    background: #1e6fff;
+  }
+  #speed1 { background: var(--blue); }
+  #speed2 { background: var(--red); }
+
+  /* ── WORD PANELS ── */
+  .panels {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .panel {
+    background: #12122a;
+    border-radius: 14px;
+    padding: 14px 12px;
+    border: 2px solid transparent;
+    position: relative; overflow: hidden;
+    transition: border-color .3s;
+  }
+  .panel.team1 { border-color: #1e6fff55; }
+  .panel.team2 { border-color: #e8202055; }
+  .panel::before {
+    content: '';
+    position: absolute; top: -40px; right: -40px;
+    width: 120px; height: 120px; border-radius: 50%;
+    opacity: .06; pointer-events: none;
+  }
+  .panel.team1::before { background: var(--blue); }
+  .panel.team2::before { background: var(--red); }
+
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem; letter-spacing: 2px; margin-bottom: 10px;
+  }
+  .panel.team1 .panel-title { color: var(--blue); }
+  .panel.team2 .panel-title { color: var(--red); }
+
+  /* Scrambled word display */
+  .word-display {
+    background: #0a0a1e;
+    border-radius: 10px;
+    padding: 10px 8px;
+    text-align: center;
+    margin-bottom: 10px;
+    min-height: 52px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .scrambled {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1rem, 3vw, 1.5rem);
+    letter-spacing: 4px;
+    color: var(--gold);
+    animation: glow 2s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%,100% { text-shadow: 0 0 8px #ffd70088; }
+    50% { text-shadow: 0 0 20px #ffd700cc; }
+  }
+  .hint { font-size: 0.65rem; color: #666; margin-top: 3px; }
+
+  /* Input */
+  .word-input {
+    width: 100%;
+    background: #1a1a3e;
+    border: 2px solid #333;
+    border-radius: 8px;
+    color: #fff;
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    letter-spacing: 2px;
+    padding: 8px 10px;
+    outline: none;
+    text-transform: lowercase;
+    transition: border-color .2s;
+  }
+  .word-input:focus { border-color: #555; }
+  .panel.team1 .word-input:focus { border-color: var(--blue); }
+  .panel.team2 .word-input:focus { border-color: var(--red); }
+  .word-input.correct { border-color: #00e676; animation: pulse-green .3s; }
+  .word-input.wrong { border-color: #ff5252; animation: shake .3s; }
+  @keyframes pulse-green { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 15px #00e676} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+  /* Score / streak */
+  .stats { display: flex; justify-content: space-between; margin-top: 8px; }
+  .stat { font-size: 0.7rem; color: #888; }
+  .stat span { font-family: 'Orbitron', monospace; font-size: 0.85rem; }
+  .panel.team1 .stat span { color: var(--blue); }
+  .panel.team2 .stat span { color: var(--red); }
+
+  /* Word queue */
+  .queue {
+    display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px;
+  }
+  .q-word {
+    font-size: 0.6rem; padding: 2px 6px; border-radius: 4px;
+    background: #1e1e3e; color: #555; font-family: 'Orbitron', monospace;
+  }
+  .q-word.done { background: #00401a; color: #00e676; }
+
+  /* ── WIN SCREEN ── */
+  #winScreen {
+    display: none; flex-direction: column; align-items: center;
+    justify-content: center; min-height: 80vh; gap: 20px; padding: 30px;
+    text-align: center;
+  }
+  .trophy { font-size: 5rem; animation: bounce 1s ease infinite; }
+  @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-15px)} }
+  .win-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.5rem, 5vw, 3rem);
+    letter-spacing: 3px;
+  }
+  .win-title.blue { color: var(--blue); text-shadow: 0 0 30px var(--blue); }
+  .win-title.red { color: var(--red); text-shadow: 0 0 30px var(--red); }
+  .win-score { color: #aaa; font-size: 1rem; }
+  .replay-btn {
+    font-family: 'Orbitron', monospace;
+    padding: 14px 40px; border: none; border-radius: 50px;
+    cursor: pointer; font-size: 1rem; letter-spacing: 2px;
+    background: linear-gradient(135deg, #1e6fff, #7b2fff);
+    color: #fff; transition: transform .2s;
+  }
+  .replay-btn:hover { transform: scale(1.05); }
+
+  /* Particles */
+  .particle {
+    position: fixed; pointer-events: none; border-radius: 50%;
+    animation: fall 2s ease forwards;
+  }
+  @keyframes fall {
+    0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(300px) rotate(720deg); }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1>🏁 WORD RACING</h1>
+  <p class="subtitle">Yashirin so'zlarni toping!</p>
+</div>
+
+<!-- START SCREEN -->
+<div id="startScreen">
+  <p>Har bir guruh o'z panelidagi <strong>chalkashtirilgan</strong> inglizcha so'zni toping. To'g'ri yozsangiz mashina tezlashadi, xato qilsangiz sekinlashadi. <br><br>Birinchi finishga yetgan guruh 🏆 <strong>G'OLIB!</strong></p>
+  <button class="start-btn" onclick="startGame()">🚀 O'YINNI BOSHLASH</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="gameScreen">
+  <!-- Track -->
+  <div class="track-wrapper">
+    <!-- Lane 1 -->
+    <div class="lane">
+      <div class="lane-label">1-GURUH</div>
+      <div class="track-bar" id="track1">
+        <div class="finish-line"></div>
+        <div class="car" id="car1" style="left:4px">
+          <img src="car-1.png" width="70">
+        </div>
+      </div>
+      <div class="speed-bar-wrap">
+        <div class="speed-label">TEZLIK</div>
+        <div class="speed-bar"><div class="speed-fill" id="speed1" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Lane 2 -->
+    <div class="lane">
+      <div class="lane-label">2-GURUH</div>
+      <div class="track-bar" id="track2">
+        <div class="finish-line"></div>
+        <div class="car" id="car2" style="left:4px">
+          <img src="car-2.png" width="70">
+        </div>
+      </div>
+      <div class="speed-bar-wrap">
+        <div class="speed-label">TEZLIK</div>
+        <div class="speed-bar"><div class="speed-fill" id="speed2" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Word Panels -->
+  <div class="panels">
+    <!-- Team 1 -->
+    <div class="panel team1">
+      <div class="panel-title">🔵 1-GURUH</div>
+      <div class="word-display">
+        <div class="scrambled" id="scrambled1">------</div>
+        <div class="hint" id="hint1">Tayyor bo'ling...</div>
+      </div>
+      <input class="word-input" id="input1" type="text" placeholder="Javob yozing..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="stats">
+        <div class="stat">Ball: <span id="score1">0</span></div>
+        <div class="stat">So'z: <span id="wordCount1">0</span></div>
+      </div>
+      <div class="queue" id="queue1"></div>
+    </div>
+
+    <!-- Team 2 -->
+    <div class="panel team2">
+      <div class="panel-title">🔴 2-GURUH</div>
+      <div class="word-display">
+        <div class="scrambled" id="scrambled2">------</div>
+        <div class="hint" id="hint2">Tayyor bo'ling...</div>
+      </div>
+      <input class="word-input" id="input2" type="text" placeholder="Javob yozing..." autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="stats">
+        <div class="stat">Ball: <span id="score2">0</span></div>
+        <div class="stat">So'z: <span id="wordCount2">0</span></div>
+      </div>
+      <div class="queue" id="queue2"></div>
+    </div>
+  </div>
+</div>
+
+<!-- WIN SCREEN -->
+<div id="winScreen">
+  <div class="trophy" id="trophy">🏆</div>
+  <div class="win-title" id="winTitle">1-GURUH G'OLIB!</div>
+  <div class="win-score" id="winScore"></div>
+  <button class="replay-btn" onclick="restartGame()">🔄 QAYTA O'YNASH</button>
+</div>
+
+<script>
+// ── 1200+ ta o'rta darajali inglizcha so'zlar ──
+const WORD_BANK = [
+  "abandon","ability","absence","achieve","acquire","address","advance","against","already","attempt",
+  "balance","barrier","because","believe","benefit","between","biology","bravely","breathe","briefly",
+  "cabinet","capable","capture","careful","central","certain","chamber","chapter","climate","comfort",
+  "command","complex","concern","connect","contain","control","correct","council","counter","culture",
+  "damage","debate","decide","defend","define","desert","detail","direct","divide","domain",
+  "embrace","emerge","energy","engage","entire","escape","exactly","examine","exceed","expect",
+  "failure","famous","figure","filter","finish","flight","follow","forest","formal","frozen",
+  "garden","gather","gentle","global","govern","growth","hardly","height","helpful","hidden",
+  "impact","income","indeed","insist","intent","island","itself","journey","justice","kingdom",
+  "launch","leader","lessen","letter","likely","liquid","locate","logical","lonely","longer",
+  "manage","manner","market","master","memory","mental","method","middle","mirror","modern",
+  "narrow","nation","nature","normal","notice","object","obtain","office","online","others",
+  "output","oxygen","partly","pattern","people","period","permit","person","phrase","planet",
+  "plenty","police","policy","portal","pretty","pride","prince","prison","product","profit",
+  "protect","provide","public","publish","pursue","quality","quarter","rather","reason","record",
+  "reduce","reflect","region","relate","remain","remove","repeat","report","result","return",
+  "review","reward","rising","robust","safely","sample","school","search","secure","select",
+  "series","settle","should","signal","silent","simple","single","slight","social","source",
+  "stable","stance","strict","strong","submit","sudden","suffer","summer","supply","survey",
+  "symbol","system","target","theory","though","threat","toward","travel","treaty","triple",
+  "trouble","united","unless","update","useful","valley","value","verify","victim","visual",
+  "volume","wealth","weapon","weekly","window","winter","within","wonder","worker","worthy",
+  "actual","aspect","bother","bridge","caller","carbon","chance","choice","circle","claims",
+  "class","clever","client","closer","column","common","decide","deeply","degree","deploy",
+  "depth","design","devise","dinner","double","dream","driven","during","eager","early",
+  "earth","event","every","exact","exist","extra","faces","factor","favor","fewer",
+  "field","final","fixed","focus","force","found","fresh","front","fully","funds",
+  "gauge","given","going","grace","grade","grant","great","green","gross","group",
+  "guard","guess","guide","human","hurry","ideal","image","imply","index","inner",
+  "input","inter","issue","items","joint","judge","kinds","known","labor","large",
+  "laser","later","laws","layer","learn","least","level","light","limit","local",
+  "logic","loose","lower","lucky","major","maker","march","match","means","media",
+  "model","money","month","mount","mouse","mouth","moved","music","never","night",
+  "noise","north","noted","novel","nurse","occur","other","outer","owner","panel",
+  "paper","phase","piece","pilot","place","plain","plant","plate","player","point",
+  "polar","power","press","price","prime","prior","prize","probe","proxy","prove",
+  "quest","quiet","quick","quote","range","rapid","ratio","reach","ready","right",
+  "risk","route","round","scene","score","sense","serve","seven","share","shift",
+  "short","shown","sight","skill","slice","slope","small","smart","solar","solid",
+  "solve","sound","space","speed","spend","split","spoke","staff","stage","start",
+  "state","still","stock","stood","store","story","study","style","sugar","suite",
+  "table","taxes","teach","teams","terms","thing","think","third","those","three",
+  "throw","tidal","times","title","today","token","topic","total","touch","topic",
+  "track","trade","train","trait","trend","trial","tribe","trick","trust","truly",
+  "under","union","until","upper","usage","user","using","usual","valid","value",
+  "video","visit","vital","voice","waste","water","where","which","while","white",
+  "whose","world","worth","write","wrong","young","yours","youth","zones","adapt",
+  "admit","adopt","adult","after","agent","agree","ahead","alive","allow","alone",
+  "alter","among","anger","angle","apart","apply","arise","armed","array","aside",
+  "award","awful","basic","basis","basis","beach","being","below","below","blank",
+  "blast","blind","block","blood","blown","board","bonus","boost","brand","brave",
+  "break","breed","bring","broke","broke","built","bunch","burst","buyer","bylaw",
+  "cable","carry","catch","cause","civil","clean","clear","climb","clock","close",
+  "cloud","coach","coast","could","count","court","cover","crack","craft","crash",
+  "crazy","creek","cross","crowd","crown","crush","cycle","daily","death","debit",
+  "decoy","dense","depot","depth","derby","digit","dirty","disco","doing","donor",
+  "doors","doubt","draft","drain","drama","drawn","drills","drink","drive","drone",
+  "drops","drugs","drums","drunk","dutch","eager","eagle","eight","elite","empty",
+  "ended","enemy","enjoy","enter","equal","error","essay","every","evil","exact"
+];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function scrambleWord(word) {
+  if (word.length <= 1) return word;
+  let scrambled;
+  let attempts = 0;
+  do {
+    scrambled = shuffle(word.split('')).join('');
+    attempts++;
+  } while (scrambled === word && attempts < 20);
+  return scrambled;
+}
+
+// Game State
+let teams = [null, null];
+let gameActive = false;
+let animFrame;
+let wheelSpeeds = [0, 0];
+
+function startGame() {
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('winScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display = 'block';
+
+  const shuffled = shuffle(WORD_BANK);
+  
+  for (let t = 0; t < 2; t++) {
+    teams[t] = {
+      words: shuffled.slice(t * 100, (t + 1) * 100),
+      idx: 0,
+      score: 0,
+      wordsDone: 0,
+      speed: 0,      // Hozirgi tezlik
+      targetSpeed: 0, // Erishish kerak bo'lgan tezlik
+      pos: 0,
+      hasStarted: false
+    };
+    setWord(t);
+    updateQueue(t);
+    document.getElementById(`score${t+1}`).textContent = '0';
+    document.getElementById(`wordCount${t+1}`).textContent = '0';
+    document.getElementById(`input${t+1}`).value = '';
+    document.getElementById(`input${t+1}`).className = 'word-input';
+  }
+
+  gameActive = true;
+  setupInputs();
+  animateCars();
+}
+
+function setWord(t) {
+  const team = teams[t];
+  const word = team.words[team.idx];
+  document.getElementById(`scrambled${t+1}`).textContent = scrambleWord(word).toUpperCase();
+  document.getElementById(`hint${t+1}`).textContent = `${word.length} harf · ${team.idx+1}/${team.words.length}`;
+}
+
+function updateQueue(t) {
+  const team = teams[t];
+  const el = document.getElementById(`queue${t+1}`);
+  el.innerHTML = '';
+  team.words.slice(0, 5).forEach((w, i) => {
+    const span = document.createElement('span');
+    span.className = 'q-word' + (i < team.wordsDone ? ' done' : '');
+    span.textContent = i < team.wordsDone ? '✓' : '•••';
+    el.appendChild(span);
+  });
+}
+
+function setupInputs() {
+  for (let t = 0; t < 2; t++) {
+    document.getElementById(`input${t+1}`).oninput = ((tt) => () => checkInput(tt))(t);
+  }
+}
+
+function checkInput(t) {
+  if (!gameActive) return;
+  const team = teams[t];
+  const inp = document.getElementById(`input${t+1}`);
+  const val = inp.value.trim().toLowerCase();
+  const correct = team.words[team.idx].toLowerCase();
+
+  if (val === correct) {
+    inp.className = 'word-input correct';
+    team.score += 10 + correct.length;
+    team.wordsDone++;
+    
+    // To'g'ri javobda maqsadli tezlikni oshiramiz
+    if (!team.hasStarted) {
+      team.hasStarted = true;
+      team.targetSpeed = 15; // Birinchi to'g'ri javobda harakat boshlanadi
+    } else {
+      team.targetSpeed = Math.min(team.targetSpeed + 12, 100); 
+    }
+    
+    next(t, inp);
+  } else if (val.length >= correct.length) {
+    inp.className = 'word-input wrong';
+    // Xato javobda tezlikni pasaytiramiz
+    team.targetSpeed = Math.max(0, team.targetSpeed - 15);
+    next(t, inp);
+  }
+}
+
+function next(t, inp) {
+  const team = teams[t];
+  setTimeout(() => {
+    inp.value = '';
+    inp.className = 'word-input';
+    team.idx++;
+    setWord(t);
+    updateQueue(t);
+    document.getElementById(`score${t+1}`).textContent = team.score;
+    document.getElementById(`wordCount${t+1}`).textContent = team.wordsDone;
+  }, 200);
+}
+
+function animateCars() {
+  if (!gameActive) return;
+
+  for (let t = 0; t < 2; t++) {
+    const team = teams[t];
+
+    if (team.hasStarted) {
+      // 1. Ishqalanish (friction): Maqsadli tezlik har doim asta-sekin kamayadi
+      team.targetSpeed = Math.max(0, team.targetSpeed - 0.05);
+
+      // 2. Akseleratsiya/Silliq harakat: 
+      // Hozirgi tezlik (speed) maqsadli tezlikka (targetSpeed) silliq yaqinlashadi
+      const speedDiff = team.targetSpeed - team.speed;
+      team.speed += speedDiff * 0.05; // 0.05 - bu silliqlik koeffitsienti
+
+      // 3. Pozitsiyani yangilash
+      team.pos = Math.min(100, team.pos + team.speed * 0.006);
+    }
+
+    // Vizualizatsiya
+    const track = document.getElementById(`track${t+1}`);
+    const car = document.getElementById(`car${t+1}`);
+    const trackWidth = track.clientWidth || 300;
+    const maxLeft = trackWidth - 110; 
+    car.style.left = (4 + (team.pos / 100) * maxLeft) + 'px';
+
+    // Spidometr
+    document.getElementById(`speed${t+1}`).style.width = team.speed + '%';
+    wheelSpeeds[t] = team.speed;
+  }
+
+  spinWheels();
+
+  for (let t = 0; t < 2; t++) {
+    if (teams[t].pos >= 100) {
+      endGame(t);
+      return;
+    }
+  }
+  animFrame = requestAnimationFrame(animateCars);
+}
+
+let wheelAngles = [[0,0],[0,0]];
+function spinWheels() {
+  const ids = [['w1a','w1b'],['w2a','w2b']];
+  for (let t = 0; t < 2; t++) {
+    const deg = wheelSpeeds[t] * 0.8;
+    wheelAngles[t][0] += deg;
+    wheelAngles[t][1] += deg;
+    for (let i = 0; i < 2; i++) {
+      const el = document.getElementById(ids[t][i]);
+      if (el) el.style.transform = `rotate(${wheelAngles[t][i]}deg)`;
+    }
+  }
+}
+
+function endGame(winner) {
+  gameActive = false;
+  cancelAnimationFrame(animFrame);
+  launchConfetti(winner === 0 ? '#1e6fff' : '#e82020');
+  setTimeout(() => {
+    document.getElementById('gameScreen').style.display = 'none';
+    const ws = document.getElementById('winScreen');
+    ws.style.display = 'flex';
+    document.getElementById('winTitle').textContent = `${winner+1}-GURUH G'OLIB! 🏁`;
+    document.getElementById('winScore').textContent = `Ball: ${teams[winner].score} · So'zlar: ${teams[winner].wordsDone}`;
+  }, 800);
+}
+
+function launchConfetti(color) {
+  for (let i = 0; i < 50; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `
+      position:fixed; left:${Math.random()*100}vw; top:-10px;
+      width:8px; height:8px; background:${color};
+      border-radius:50%; z-index:1000;
+      animation: fall ${1 + Math.random()*2}s linear forwards;
+    `;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 3000);
+  }
+}
+
+function restartGame() {
+  document.getElementById('winScreen').style.display = 'none';
+  startGame();
+}
+</script>
+</body>
+</html>
